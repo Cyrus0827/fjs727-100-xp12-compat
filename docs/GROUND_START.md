@@ -28,7 +28,7 @@ XP12 REST v2, about 0.12 s per sample group. Parking brake set, APU bleed, idle 
 
 - Dry cranking took about 25.6 s to N2 20% on the patched starts. A separate 10 s turbine setting from the start of cranking produced only 9.54% N2 after 58 s. No fuel was introduced in that test.
 - With ignition key 4 during cranking, mixture rose to ≥ 0.99 in about 0.25–0.43 s on the completed starts. Mixture override was on. Engine, fuel system and fuel flow overrides were off. These flags do not identify the writer. The initial FF step to about 293 lb/h persists. The later acceleration is slower.
-- Runtime changes of the fuel introduction time had no material effect here. A load-only interpretation remains unverified. No ACF was edited. Low oil pressure annunciation still cleared around raw N2 16.8% before fuel introduction.
+- Runtime changes of the fuel introduction time had no material effect here. A load-only interpretation remains unverified. No ACF was edited. Without the optional oil script the low pressure warning cleared around raw N2 16.8%. See [the later oil indication tests](OIL_INDICATION.md) for stable-idle release.
 - After an early cutoff on engine 3 and a FlyWithLua reload during light-off on engine 1, REST showed the turbine time back at 2 s within about 0.5 s and 0.1 s respectively.
 
 ## Performance manual scope

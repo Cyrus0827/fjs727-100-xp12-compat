@@ -16,7 +16,7 @@
 | [地面起动实测与限制](docs/GROUND_START.md) | 三台发动机逐台起动的实测时间、复位条件及单发静推与手册第 2 页的差异。 |
 | `scripts/FJS721_XP12_AP.lua` | `FJS721/AP/*` 下 11 个可绑定的 SP-50 自动驾驶命令。 |
 | `scripts/FJS721_XP12_Gauges.lua` | 低油流区间（`< 1,350 lb/h`）燃油流量指针显示补偿（仅影响指针，不改油箱与发动机）。 |
-| [`scripts/FJS721_XP12_Oil.lua`](docs/OIL_INDICATION.md) | 可选试验版。地面起动时减缓油压表上升，保留原厂灯逻辑。已验证仪表回放，待实际起动复核。 |
+| [`scripts/FJS721_XP12_Oil.lua`](docs/OIL_INDICATION.md) | 可选。地面起动时保持滑油低压灯亮至慢车稳定，再由原厂油压逻辑控制。已实测一发正常起动与中断起动。 |
 | `docs/FJS727-100_XP12_Performance_Manual_EN.pdf` | 15 页 A5 竖版纯数据性能手册（纯英文，红色页脚 `FOR FLIGHT SIMULATION ONLY`）。 |
 | `docs/FJS727-100_XP12_Performance_Manual_ZH.pdf` | 15 页 A5 竖版纯数据性能手册（纯中文，红色页脚 `仅用于模拟飞行`）。 |
 | `docs/FJS727-100_XP12_Bug_Cards_EN.pdf` | 3 页 A5 可打印驾驶舱手填性能卡（起飞与爬升 / 巡航 / 着陆，英文）。 |

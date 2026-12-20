@@ -1,22 +1,48 @@
--- Ground-start oil indication for the FlyJSim 727-100 V3.31 on XP12.
--- The original 1100 ACF can show 20+ psi by 2% N2. Limit only the
--- indication during a ground start. Do not change physical pressure,
--- engine limits, starter torque or any engine failure state.
+-- FlyJSim 727-100 V3.31, XP12. Ground-start oil indication only.
+-- Never write engine pressure, switch positions, failures or lamp states.
 if PLANE_ICAO ~= "B721" or (AIRCRAFT_FILENAME or ""):lower() ~= "727-100.acf" or
    not (AIRCRAFT_PATH or ""):lower():gsub("\\", "/"):gsub("/+$", ""):match("/_fjs_727_series_pro_100_v3%.31$") then return end
 local home = AIRCRAFT_PATH
+local n1 = dataref_table("sim/flightmodel/engine/ENGN_N1_")
 local n2 = dataref_table("sim/flightmodel/engine/ENGN_N2_")
 local starter = dataref_table("sim/flightmodel2/engines/starter_is_running")
+local burning = dataref_table("sim/flightmodel2/engines/engine_is_burning_fuel")
+local mixture = dataref_table("sim/cockpit2/engine/actuators/mixture_ratio")
 local pressure = dataref_table("sim/flightmodel/engine/ENGN_oil_press_psi")
 local indicated = dataref_table("sim/cockpit2/engine/indicators/oil_pressure_psi")
-local active = {}
+local idle_n1, idle_n2, dwell = 33.5, 70.0, 1.0
+local active, stable_since = {}, {}
 local previous = -1
 
--- Empirical cap of 1 psi per raw N2 percentage point. Round the join
--- across a +/-4 psi band. The cap cannot raise a low pressure reading.
-local function mapped(psi, rpm)
-    local overlap = math.max(0, 4 - math.abs(psi - rpm))
-    return math.max(0, math.min(psi, rpm) - overlap * overlap / 16)
+local function release(i)
+    active[i], stable_since[i] = nil, nil
+end
+
+local function update_engine(i, now)
+    local core, fan = n2[i], n1[i]
+    if starter[i] == 1 and core < 30 then active[i] = true end
+    if not active[i] then return end
+    if starter[i] == 0 and core < 0.1 then return release(i) end
+
+    -- Starter cutout alone is too early. Use the same raw idle speeds as
+    -- the trim script and require sustained combustion after cutout.
+    if starter[i] == 0 and burning[i] == 1 and mixture[i] > 0.01
+       and fan >= idle_n1 and core >= idle_n2 then
+        stable_since[i] = stable_since[i] or now
+        if now - stable_since[i] >= dwell then return release(i) end
+    else
+        stable_since[i] = nil
+    end
+
+    -- Empirical scaling of instantaneous pressure, not of our own output.
+    -- Normal pressure up to 55 psi gives at most 33 psi before idle.
+    -- Preserve lower indications, and leave abnormal high pressure alone.
+    local psi = pressure[i]
+    if psi >= 0 and psi <= 55 and core >= 0 and fan >= 0 then
+        local gain = math.min(core / 40, 0.50 + 0.10 * math.min(fan / idle_n1, 1))
+        local cap = psi * gain
+        if indicated[i] > cap then indicated[i] = cap end
+    end
 end
 
 function fjs721_v331_oil_start()
@@ -24,25 +50,13 @@ function fjs721_v331_oil_start()
     local now = get("sim/time/total_flight_time_sec")
     if get("sim/time/is_in_replay") ~= 0 or get("sim/flightmodel/failures/onground_any") ~= 1
        or get("sim/flightmodel/position/groundspeed") > 1 or now < previous then
-        active[0], active[1], active[2] = nil, nil, nil
+        for i = 0, 2 do release(i) end
         previous = now
         return
     end
     previous = now
     if get("sim/time/paused") ~= 0 then return end
-    for i = 0, 2 do
-        local rpm = n2[i]
-        if starter[i] == 1 and rpm < 30 then active[i] = true end
-        if active[i] then
-            local psi = pressure[i]
-            if rpm >= 55 or (rpm < 0.1 and starter[i] == 0) then
-                active[i] = nil
-            elseif psi >= 0 and psi <= 55 and rpm >= 0 then
-                local cap = mapped(psi, rpm)
-                if indicated[i] > cap then indicated[i] = cap end
-            end
-        end
-    end
+    for i = 0, 2 do update_engine(i, now) end
 end
 do_every_frame("fjs721_v331_oil_start()")
-logMsg("[FJS721 XP12] Ground-start oil pressure indication enabled.")
+logMsg("[FJS721 XP12] Ground-start oil indication until stable idle enabled.")

@@ -1,18 +1,44 @@
-# Ground-start oil indication · experimental
+# Ground-start oil pressure and low-pressure light
 
-For simulation only. The optional FlyWithLua script `FJS721_XP12_Oil.lua` is restricted to B721, the designated v3.31 directory and the 727-100 ACF. To opt out, move just this script outside the FlyWithLua Scripts folder and reload scripts.
+For simulation only. This optional FlyWithLua script is specific to the FlyJSim 727-100 V3.31 on XP12. To opt out, move `FJS721_XP12_Oil.lua` outside the FlyWithLua Scripts folder and reload scripts.
 
-## What it changes
+## When the light goes out
 
-On this installation, XP12 reported about 20.7 psi at just 2% raw N2. The 35 psi low-pressure threshold was passed during cranking. This script caps the **cockpit reading** of each starting engine using its own raw N2. The display cap is approximately one psi per N2 percentage point. It rounds the transition to the native curve over a ±4 psi band. This is an empirical choice for the simulator. It has not been calibrated against a measured JT8D-9 oil curve.
+Each engine arms independently with the starter engaged below 30% raw N2. The script limits the indicated pressure until **all four** conditions hold continuously for one second.
 
-- Arms for a running starter below 30% N2 while on the ground at 1 m/s or less. Releases at 55% N2, after the rotor stops following an abort, on movement above that limit, in flight, in replay or after a clock reset.
-- Only lowers a higher indication. A lower reading stays low. High pressure above 55 psi is left alone. It never writes oil pressure in the flight model, warning bits, lights, failure flags, limits or engine controls.
-- Writes `sim/cockpit2/engine/indicators/oil_pressure_psi`. Consumers of that indicator, including the low pressure annunciation, can see the reduced value. The physical dataref `sim/flightmodel/engine/ENGN_oil_press_psi` remains native. FJS needles and lights have their own response times.
+- The starter has disengaged.
+- The engine is burning fuel with mixture above 0.01.
+- Raw XP12 N1 is at least 33.5%.
+- Raw XP12 N2 is at least 70%. The FJS N2 needle uses a different scale.
 
-## Evidence and limits · XP12 12.4.4-r2
+These are the same idle speeds used for spool recovery in the trim script. Losing a condition restarts the one-second check. There is no countdown from fuel introduction. The script releases the indication once idle is established. Native pressure and the original warning system then determine whether the light clears. No command turns the light off.
 
-- Live gauge sweep with engine 1 stopped. The raw pressure remained zero. The FJS needle followed the indicator and the FJS low-pressure lamp channel (SysAnnunLIT_46) faded out above 35 psi and came back on when the indication fell.
-- Offline execution against 1,748 recorded samples from three sequential starts and one abort. The calculated cap passed 35 psi at +2.49 to +2.59 s after fuel introduction for the complete starts. The abort stayed below that threshold.
-- Live instrument bench replay using a recorded engine 1 start as input, with the actual engine stopped. At replayed N2 20.06% the earlier raw reading was 36.80 psi. The cap was 20.06 psi and the live FJS needle read 18.48 psi. The lamp was on. Its brightness first dropped below half at +3.51 s. Real engine pressure in this bench test was zero, so instrument lag and the exact switching time can differ during a new start.
-- After the check the stopped engine read 0 psi and engines 2 and 3 at idle continued to indicate 50.94 psi. No new powered start has been verified with the script yet. The bench harness is not part of the package.
+A ground start that stalls below idle stays under the limit. On an aborted start it stays active through rundown until the starter is off and raw N2 falls below 0.1%. It also releases on leaving the ground, ground speed above 1 m/s, replay or a clock reset. Keep the aircraft stationary until the start is complete. Reloading scripts mid-start clears local state.
+
+## Indication and failure behavior
+
+For valid physical pressure up to 55 psi, the cap is the measured pressure multiplied by the smaller of these factors, with speeds in percentage points.
+
+- Raw N2 divided by 40
+- 0.50 plus 0.10 times the fraction of 33.5% N1 reached, capped at 0.60
+
+The cap is at most 33 psi, below the 35 psi red line. Lower source pressure gives a proportionally lower cap. The script can only reduce an indication. It never raises a low indication and does not intervene above 55 psi. This is a simulator preference for start timing. It has not been calibrated against a real JT8D-9 oil pressure trace.
+
+The only write is to `sim/cockpit2/engine/indicators/oil_pressure_psi`. The physical pressure, limits, failures, lights, engine controls and oil quantity are untouched. Other consumers of the cockpit indication can see the reduced value. It may affect the symptoms of a partially failed pump, a stuck gauge or other faults until release. No live failures were injected.
+
+## XP12 12.4.4-r2 validation · 2026-12-21
+
+Live REST v2 data for a parked engine 1 start, measured from the first sample with the fuel lever raised. The table uses the first observed sample for each event. Times are approximate due to polling and needle damping.
+
+| Event | Seconds | Raw N1 | Raw N2 | FJS needle | FJS lamp brightness |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Starter disengaged | 3.65 | 4.10% | 41.17% | 23.74 psi | 100% |
+| N2 reached 70% | 14.58 | 28.51% | 70.05% | 30.69 psi | 100% |
+| Both idle thresholds reached | 23.51 | 33.55% | 73.21% | 31.90 psi | 100% |
+| Native low-pressure flag cleared | 24.60 | 33.89% | 73.42% | 33.49 psi | 100% |
+| Lamp below 1% brightness | 25.00 | 33.96% | 73.46% | 41.66 psi | 0.2% |
+| Settled idle | 34.88 | 34.15% | 73.57% | 50.94 psi | 0% |
+
+A second live start was interrupted 16.46 s after the first fuel sample with N1 at 30.52% and N2 at 71.36%. The low-pressure light was still fully lit. No early release was seen at starter disengagement or when N2 alone exceeded 70%.
+
+Offline Lua checks replayed 1,748 prior samples across all three engines, including an abort. Synthetic inputs covered low, zero and high pressure, loss of combustion, stalled acceleration, interrupted idle qualification and independence of other engines. Only engine 1 was started live with this version.

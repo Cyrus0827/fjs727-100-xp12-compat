@@ -16,7 +16,7 @@
 | [Ground start tests and limits](docs/GROUND_START.md) | Sequential ground starts, reset conditions, measured times and the single-engine discrepancy with manual page 2. |
 | `scripts/FJS721_XP12_AP.lua` | 11 bindable SP-50 autopilot commands under `FJS721/AP/*`. |
 | `scripts/FJS721_XP12_Gauges.lua` | Low-range (`< 1,350 lb/h`) fuel-flow needle compensation (display only; does not modify fuel tanks or engines). |
-| [`scripts/FJS721_XP12_Oil.lua`](docs/OIL_INDICATION.md) | Optional, experimental ground-start oil pressure indication. Live instrument replay only. |
+| [`scripts/FJS721_XP12_Oil.lua`](docs/OIL_INDICATION.md) | Optional ground-start oil indication through stable idle. Live engine 1 start and abort results. |
 | `docs/FJS727-100_XP12_Performance_Manual_EN.pdf` | 15-page A5 portrait pure-data Performance Manual (English, red footer: `FOR FLIGHT SIMULATION ONLY`). |
 | `docs/FJS727-100_XP12_Performance_Manual_ZH.pdf` | 15-page A5 portrait pure-data Performance Manual (Chinese, red footer: `仅用于模拟飞行`). |
 | `docs/FJS727-100_XP12_Bug_Cards_EN.pdf` | 3-page A5 printable cockpit Bug Cards (`TAKEOFF & CLIMB`, `CRUISE`, `LANDING` — English). |
