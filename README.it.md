@@ -1,6 +1,6 @@
 # FlyJSim Boeing 727-100 V3.31 — Pacchetto di compatibilità e prestazioni X-Plane 12
 
-[English](README.md) | [简体中文](README.zh.md) | [Français](README.fr.md) | [Español](README.es.md) | **Italiano** | [Português](README.pt.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+[English](README.md) | [简体中文](README.zh.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | **Italiano** | [Português](README.pt.md) | [Русский](README.ru.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 > **Script comunitari non ufficiali di compatibilità, manuali di prestazioni testati in volo, schede cockpit e analisi tecnica per FlyJSim 727-100 V3.31 (`B721`) in X-Plane 12.**  
 > **Solo per simulazione di volo. Non affiliato a FlyJSim né a Laminar Research.**  

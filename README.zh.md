@@ -1,6 +1,6 @@
 # FlyJSim 波音 727-100 V3.31 — X-Plane 12 兼容脚本与性能手册
 
-[English](README.md) | **简体中文** | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+[English](README.md) | **简体中文** | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 > **面向 FlyJSim 727-100 V3.31 (`B721`) 在 X-Plane 12 中的非官方社区兼容脚本、实飞性能手册、驾驶舱速查卡与技术差距分析。**  
 > **仅用于模拟飞行，与 FlyJSim 及 Laminar Research 无关。**  

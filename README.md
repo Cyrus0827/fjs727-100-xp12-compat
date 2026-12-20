@@ -1,6 +1,6 @@
 # FlyJSim Boeing 727-100 V3.31 — X-Plane 12 Compatibility & Performance Package
 
-**English** | [简体中文](README.zh.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+**English** | [简体中文](README.zh.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 > **Unofficial community compatibility scripts, flight-tested performance manuals, cockpit bug cards, and engineering gap analysis for FlyJSim 727-100 V3.31 (`B721`) in X-Plane 12.**  
 > **For flight simulation only. Not affiliated with FlyJSim or Laminar Research.**  

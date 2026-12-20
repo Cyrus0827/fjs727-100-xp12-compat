@@ -1,6 +1,6 @@
 # FlyJSim Boeing 727-100 V3.31 — X-Plane 12 호환 스크립트 및 성능 매뉴얼
 
-[English](README.md) | [简体中文](README.zh.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md) | [日本語](README.ja.md) | **한국어**
+[English](README.md) | [简体中文](README.zh.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Español](README.es.md) | [Italiano](README.it.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [日本語](README.ja.md) | **한국어**
 
 > **X-Plane 12용 FlyJSim 727-100 V3.31 (`B721`) 비공식 커뮤니티 호환 스크립트, 비행 실측 성능 매뉴얼, 조종석 버그 카드 및 기술 격차 분석입니다.**  
 > **비행 시뮬레이션 전용이며, FlyJSim 및 Laminar Research와 무관합니다.**  
