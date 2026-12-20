@@ -98,7 +98,8 @@ function fjs721_xp12_engine_compat()
             set("sim/aircraft/overflow/jet_SFC_climb",   0.720 * LB_LBF_H_TO_KG_N_S)
             set(locrz_ref,                               0.940 * LB_LBF_H_TO_KG_N_S)
             set("sim/aircraft/overflow/jet_SFC_hicrz",   1.060 * LB_LBF_H_TO_KG_N_S)
-            logMsg("[FJS721 XP12] Applied JT8D-9 4-point SFC (0.620/0.720/0.940/1.060) and ff_rat_idle_JET=0.115.")
+            set("sim/aircraft/engine/acf_starter_torque_ratio", 0.090)
+            logMsg("[FJS721 XP12] Applied JT8D-9 4-point SFC (0.620/0.720/0.940/1.060), ff_rat_idle_JET=0.115, starter_torque_ratio=0.090.")
             sfc_applied = true
         end
     end
