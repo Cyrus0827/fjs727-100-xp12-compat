@@ -1,0 +1,12 @@
+# Never commit copyrighted aircraft/plugin files
+*.acf
+*.acf~
+*.afl
+*.obj
+*.dds
+*.png
+*.wav
+*.xpl
+*.key
+.DS_Store
+Thumbs.db
