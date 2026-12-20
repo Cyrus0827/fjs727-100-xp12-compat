@@ -60,6 +60,7 @@ local LB_LBF_H_TO_KG_N_S = 1.0 / (3600.0 * 9.80665)
 local power_applied = false
 local sfc_applied = false
 local starter_logged = false
+local fuel_intro_logged = false
 local before_t = -1
 
 function fjs721_xp12_engine_compat()
@@ -69,6 +70,7 @@ function fjs721_xp12_engine_compat()
         power_applied = false
         sfc_applied = false
         starter_logged = false
+        fuel_intro_logged = false
     end
     before_t = t
 
@@ -95,6 +97,16 @@ function fjs721_xp12_engine_compat()
         if not starter_logged then
             logMsg(string.format("[FJS721 XP12] Set acf_starter_torque_ratio=%.3f (was %.3f).", 0.010, st))
             starter_logged = true
+        end
+    end
+
+    local fi_ref = "sim/aircraft/engine/fuel_intro_time_jet"
+    local fi = get(fi_ref)
+    if fi and math.abs(fi - 15.0) > 0.1 then
+        set(fi_ref, 15.0)
+        if not fuel_intro_logged then
+            logMsg(string.format("[FJS721 XP12] Set fuel_intro_time_jet=%.1f s (was %.1f s).", 15.0, fi))
+            fuel_intro_logged = true
         end
     end
 
