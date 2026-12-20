@@ -15,6 +15,7 @@
 | `scripts/FJS721_XP12_Trim.lua` | Synchronisation der Höhenflossentrimmung unter SASL-Override sowie Korrektur der XP12-1100-Triebwerksvorgaben (höhenabhängiges `acf_throtmax_FWD`, 4-Punkt-JT8D-9-TSFC, Leerlauf-Treibstofffluss). |
 | `scripts/FJS721_XP12_AP.lua` | 11 belegbare SP-50-Autopilot-Befehle unter `FJS721/AP/*`. |
 | `scripts/FJS721_XP12_Gauges.lua` | Anzeige-Kompensation für den unteren Treibstoffflussbereich (`< 1.350 lb/h`, nur Zeiger). |
+| [`scripts/FJS721_XP12_Oil.lua`](docs/OIL_INDICATION.md) | Experimentelle Öldruckanzeige beim Triebwerksstart am Boden. |
 | `docs/FJS727-100_XP12_Performance_Manual_EN.pdf` | 15-seitiges A5-Performance-Handbuch (Englisch, roter Hinweis: `FOR FLIGHT SIMULATION ONLY`). |
 | `docs/FJS727-100_XP12_Performance_Manual_ZH.pdf` | 15-seitiges A5-Performance-Handbuch (Chinesisch). |
 | `docs/FJS727-100_XP12_Bug_Cards_EN.pdf` | 3-seitige druckbare A5-Cockpit-Bug-Cards (Start/Steigflug, Reiseflug, Landung — Englisch). |
@@ -28,7 +29,7 @@
 ## Installation
 
 1. Eine legal erworbene Kopie von **FlyJSim 727 Series Pro V3.31** (`_FJS_727_Series_Pro_100_V3.31/727-100.acf`) sowie **FlyWithLua** in X-Plane 12 werden vorausgesetzt.
-2. Kopiere die drei Skripte aus `scripts/` nach:
+2. Kopiere die vier Skripte aus `scripts/` nach:
    ```text
    <X-Plane 12>/Resources/plugins/FlyWithLua/Scripts/
    ```

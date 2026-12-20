@@ -15,6 +15,7 @@
 | `scripts/FJS721_XP12_Trim.lua` | SASL オーバーライド下での水平尾翼トリム同期および XP12 1100 ローダーのエンジン既定値補正（高度別 `acf_throtmax_FWD`、4 点 JT8D-9 TSFC、アイドル燃料流量）。 |
 | `scripts/FJS721_XP12_AP.lua` | `FJS721/AP/*` 配下のバインド可能な SP-50 オートパイロットコマンド 11 個。 |
 | `scripts/FJS721_XP12_Gauges.lua` | 低流量域（`< 1,350 lb/h`）の燃料流量計指針表示補正（表示のみ）。 |
+| [`scripts/FJS721_XP12_Oil.lua`](docs/OIL_INDICATION.md) | 地上始動時の油圧表示補正（試験版）。 |
 | `docs/FJS727-100_XP12_Performance_Manual_EN.pdf` | 15 ページ A5 縦・純データ性能マニュアル（英語版、赤字フッター `FOR FLIGHT SIMULATION ONLY`）。 |
 | `docs/FJS727-100_XP12_Performance_Manual_ZH.pdf` | 15 ページ A5 縦・純データ性能マニュアル（中国語版）。 |
 | `docs/FJS727-100_XP12_Bug_Cards_EN.pdf` | 印刷用 3 ページ A5 コックピット記入カード（離陸/上昇・巡航・着陸、英語）。 |
@@ -28,7 +29,7 @@
 ## インストール方法
 
 1. 正規の **FlyJSim 727 Series Pro V3.31**（`_FJS_727_Series_Pro_100_V3.31/727-100.acf`）と **FlyWithLua** が X-Plane 12 に導入済みであることを確認してください。
-2. `scripts/` 内の 3 つのスクリプトを以下にコピーします：
+2. `scripts/` 内の 4 つのスクリプトを以下にコピーします：
    ```text
    <X-Plane 12>/Resources/plugins/FlyWithLua/Scripts/
    ```

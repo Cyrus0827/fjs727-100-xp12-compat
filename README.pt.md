@@ -15,6 +15,7 @@
 | `scripts/FJS721_XP12_Trim.lua` | Sincronização do compensador do estabilizador sob override do SASL + ajustes padrão de motor XP12 1100 (`acf_throtmax_FWD` por altitude, TSFC JT8D-9 de 4 pontos, marcha lenta). |
 | `scripts/FJS721_XP12_AP.lua` | 11 comandos mapeáveis do piloto automático SP-50 (`FJS721/AP/*`). |
 | `scripts/FJS721_XP12_Gauges.lua` | Compensação visual do fluxo de combustível em baixo regime (`< 1.350 lb/h`, apenas ponteiro). |
+| [`scripts/FJS721_XP12_Oil.lua`](docs/OIL_INDICATION.md) | Indicação experimental da pressão do óleo durante a partida no solo. |
 | `docs/FJS727-100_XP12_Performance_Manual_EN.pdf` | Manual de desempenho A5 de 15 páginas (inglês, rodapé vermelho: `FOR FLIGHT SIMULATION ONLY`). |
 | `docs/FJS727-100_XP12_Performance_Manual_ZH.pdf` | Manual de desempenho A5 de 15 páginas (chinês). |
 | `docs/FJS727-100_XP12_Bug_Cards_EN.pdf` | Cartões imprimíveis de cockpit A5 (3 páginas: decolagem/subida, cruzeiro, pouso — inglês). |
@@ -28,7 +29,7 @@
 ## Instalação
 
 1. Certifique-se de possuir uma cópia legal do **FlyJSim 727 Series Pro V3.31** (`_FJS_727_Series_Pro_100_V3.31/727-100.acf`) e o **FlyWithLua** instalado no X-Plane 12.
-2. Copie os três scripts de `scripts/` para:
+2. Copie os quatro scripts de `scripts/` para:
    ```text
    <X-Plane 12>/Resources/plugins/FlyWithLua/Scripts/
    ```

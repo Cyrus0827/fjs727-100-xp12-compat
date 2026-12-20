@@ -15,6 +15,7 @@
 | `scripts/FJS721_XP12_Trim.lua` | SASL 오버라이드 환경에서의 수평안정판 트림 동기화 및 XP12 1100 로더 엔진 기본값 보정(고도별 `acf_throtmax_FWD`, 4점 JT8D-9 TSFC, 아이들 연료 유량). |
 | `scripts/FJS721_XP12_AP.lua` | `FJS721/AP/*` 아래 바인딩 가능한 SP-50 오토파일럿 명령 11개. |
 | `scripts/FJS721_XP12_Gauges.lua` | 저유량 구간(`< 1,350 lb/h`) 연료 유량계 바늘 표시 보정(표시 전용). |
+| [`scripts/FJS721_XP12_Oil.lua`](docs/OIL_INDICATION.md) | 지상 시동 시 오일 압력 표시 보정(시험 버전). |
 | `docs/FJS727-100_XP12_Performance_Manual_EN.pdf` | 15페이지 A5 세로 순수 데이터 성능 매뉴얼(영어, 하단 빨간 문구 `FOR FLIGHT SIMULATION ONLY`). |
 | `docs/FJS727-100_XP12_Performance_Manual_ZH.pdf` | 15페이지 A5 세로 순수 데이터 성능 매뉴얼(중국어). |
 | `docs/FJS727-100_XP12_Bug_Cards_EN.pdf` | 인쇄용 3페이지 A5 조종석 기입 카드(이륙/상승, 순항, 착륙 — 영어). |
@@ -28,7 +29,7 @@
 ## 설치 방법
 
 1. 정품 **FlyJSim 727 Series Pro V3.31**(`_FJS_727_Series_Pro_100_V3.31/727-100.acf`)과 **FlyWithLua**가 X-Plane 12에 설치되어 있는지 확인하세요.
-2. `scripts/`의 Lua 스크립트 3개를 다음 경로로 복사하세요:
+2. `scripts/`의 Lua 스크립트 4개를 다음 경로로 복사하세요:
    ```text
    <X-Plane 12>/Resources/plugins/FlyWithLua/Scripts/
    ```
