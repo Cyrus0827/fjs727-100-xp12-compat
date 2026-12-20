@@ -59,6 +59,7 @@ do_every_frame("fjs721_v331_sync_trim()")
 local LB_LBF_H_TO_KG_N_S = 1.0 / (3600.0 * 9.80665)
 local power_applied = false
 local sfc_applied = false
+local starter_logged = false
 local before_t = -1
 
 function fjs721_xp12_engine_compat()
@@ -67,6 +68,7 @@ function fjs721_xp12_engine_compat()
     if t < before_t - 1 then
         power_applied = false
         sfc_applied = false
+        starter_logged = false
     end
     before_t = t
 
@@ -86,6 +88,16 @@ function fjs721_xp12_engine_compat()
         end
     end
 
+    local st_ref = "sim/aircraft/engine/acf_starter_torque_ratio"
+    local st = get(st_ref)
+    if st and math.abs(st - 0.090) > 0.001 then
+        set(st_ref, 0.090)
+        if not starter_logged then
+            logMsg(string.format("[FJS721 XP12] Set acf_starter_torque_ratio=%.3f (was %.3f).", 0.090, st))
+            starter_logged = true
+        end
+    end
+
     if not sfc_applied and t > 2 then
         local idle_ff_ref = "sim/aircraft/overflow/ff_rat_idle_JET"
         local idle_ff = get(idle_ff_ref)
@@ -98,8 +110,7 @@ function fjs721_xp12_engine_compat()
             set("sim/aircraft/overflow/jet_SFC_climb",   0.720 * LB_LBF_H_TO_KG_N_S)
             set(locrz_ref,                               0.940 * LB_LBF_H_TO_KG_N_S)
             set("sim/aircraft/overflow/jet_SFC_hicrz",   1.060 * LB_LBF_H_TO_KG_N_S)
-            set("sim/aircraft/engine/acf_starter_torque_ratio", 0.090)
-            logMsg("[FJS721 XP12] Applied JT8D-9 4-point SFC (0.620/0.720/0.940/1.060), ff_rat_idle_JET=0.115, starter_torque_ratio=0.090.")
+            logMsg("[FJS721 XP12] Applied JT8D-9 4-point SFC (0.620/0.720/0.940/1.060), ff_rat_idle_JET=0.115.")
             sfc_applied = true
         end
     end
