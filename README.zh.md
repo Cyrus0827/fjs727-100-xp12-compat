@@ -13,6 +13,7 @@
 | 路径 | 说明 |
 | :--- | :--- |
 | `scripts/FJS721_XP12_Trim.lua` | SASL 舵面覆盖下的平尾配平同步，以及 XP12 1100 加载器发动机缺省值修正（高度调度 `acf_throtmax_FWD`、四点 JT8D-9 TSFC、怠速油流）。 |
+| [地面起动实测与限制](docs/GROUND_START.md) | 三台发动机逐台起动的实测时间、复位条件及单发静推与手册第 2 页的差异。 |
 | `scripts/FJS721_XP12_AP.lua` | `FJS721/AP/*` 下 11 个可绑定的 SP-50 自动驾驶命令。 |
 | `scripts/FJS721_XP12_Gauges.lua` | 低油流区间（`< 1,350 lb/h`）燃油流量指针显示补偿（仅影响指针，不改油箱与发动机）。 |
 | `docs/FJS727-100_XP12_Performance_Manual_EN.pdf` | 15 页 A5 竖版纯数据性能手册（纯英文，红色页脚 `FOR FLIGHT SIMULATION ONLY`）。 |

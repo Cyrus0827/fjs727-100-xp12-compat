@@ -38,29 +38,13 @@ function fjs721_v331_sync_trim()
 end
 do_every_frame("fjs721_v331_sync_trim()")
 
--- [2. Interface Compatibility / XP12 1100-Loader Physics Defaults]
--- Keeping the ACF in 1100 format preserves legacy SASL compatibility, but XP12's
--- 1100 loader injects fixed defaults for XP12-only jet parameters not stored in
--- the 1100 ACF:
---   * acf_throtmax_FWD = 1.04 (even when ACF specifies 1.0) -> calibrated to 0.971
---     so full lever yields ~97.4% N1 (matching the FJS V-Card) and 14,500 lbf SLS
---     with acf/_thrust_max_limit = 15,360 lb (JT8D-9, ICAO 1PW007).
---   * ff_rat_idle_JET = 0.04 (~375 lb/h, ~60% below real JT8D-9 idle) -> 0.105
---     (~950 lb/h per engine at SLS ground idle; ICAO 1PW007 7% is 1,050 lb/h).
---     This also brings real fuel flow above the legacy FJS gauge floor so original
---     FF1/2/3 needles track XP12 actual fuel flow directly at idle.
---   * jet_SFC_climb / jet_SFC_locrz are populated by the 1100 loader with the SLS
---     takeoff SFC (~0.595-0.630). Set the 4-point installed JT8D-9 TSFC table
---     (ICAO 1PW007 + ~4-5% installation/bleed allowance, converted from lb/(lbf*h)
---     to XP12's kg/(N*s) by dividing by 3600 * 9.80665):
---       takeoff = 0.595, climb = 0.625, low cruise = 0.790, high cruise = 0.880.
--- Applied once per flight/reload when the 1100 loader defaults are detected.
--- Never writes to pilot throttle, fuel tank, or gauge needle datarefs.
+-- [2. XP12 engine compatibility] Schedule the power limit by pressure
+-- altitude, guard starter torque every frame and apply the four-point
+-- installed SFC and idle fuel settings once when loader defaults persist.
 local LB_LBF_H_TO_KG_N_S = 1.0 / (3600.0 * 9.80665)
 local power_applied = false
 local sfc_applied = false
 local starter_logged = false
-local fuel_intro_logged = false
 local before_t = -1
 
 function fjs721_xp12_engine_compat()
@@ -70,7 +54,6 @@ function fjs721_xp12_engine_compat()
         power_applied = false
         sfc_applied = false
         starter_logged = false
-        fuel_intro_logged = false
     end
     before_t = t
 
@@ -100,16 +83,6 @@ function fjs721_xp12_engine_compat()
         end
     end
 
-    local fi_ref = "sim/aircraft/engine/fuel_intro_time_jet"
-    local fi = get(fi_ref)
-    if fi and math.abs(fi - 15.0) > 0.1 then
-        set(fi_ref, 15.0)
-        if not fuel_intro_logged then
-            logMsg(string.format("[FJS721 XP12] Set fuel_intro_time_jet=%.1f s (was %.1f s).", 15.0, fi))
-            fuel_intro_logged = true
-        end
-    end
-
     if not sfc_applied and t > 2 then
         local idle_ff_ref = "sim/aircraft/overflow/ff_rat_idle_JET"
         local idle_ff = get(idle_ff_ref)
@@ -128,6 +101,68 @@ function fjs721_xp12_engine_compat()
     end
 end
 do_every_frame("fjs721_xp12_engine_compat()")
+
+-- [3. Ground starts] On this 1100 JET_2SPOOL, the live turbine time
+-- controls both dry cranking and acceleration after light-off. It is
+-- shared by all three engines. Claim it only for a single, fueled start.
+-- Keep the ACF fuel introduction time and jet spool time untouched.
+local turbine_ref = "sim/aircraft/engine/acf_spooltime_turbine"
+local crank = dataref_table("sim/flightmodel2/engines/starter_is_running")
+local burning = dataref_table("sim/flightmodel2/engines/engine_is_burning_fuel")
+local mixture = dataref_table("sim/cockpit2/engine/actuators/mixture_ratio")
+local throttle = dataref_table("sim/cockpit2/engine/actuators/throttle_ratio")
+local n1 = dataref_table("sim/flightmodel/engine/ENGN_N1_")
+local n2 = dataref_table("sim/flightmodel/engine/ENGN_N2_")
+local start_spool = 6.0
+local armed, active, started_at, saved_spool
+
+function fjs721_v331_end_start()
+    -- Do not overwrite a subsequent change made by another plugin.
+    if active and get(turbine_ref) == start_spool then
+        set(turbine_ref, saved_spool)
+    end
+    armed, active, started_at, saved_spool = nil, nil, nil, nil
+end
+
+function fjs721_v331_ground_start()
+    if PLANE_ICAO ~= "B721" or AIRCRAFT_PATH ~= last_path then return end
+    if get("sim/time/is_in_replay") ~= 0 or get("sim/flightmodel/failures/onground_any") ~= 1
+       or get("sim/flightmodel/position/groundspeed") > 1.0 then
+        return fjs721_v331_end_start()
+    end
+    local starter
+    for i = 0, 2 do
+        if throttle[i] > 0.05 then return fjs721_v331_end_start() end
+        if crank[i] == 1 then
+            if starter then return fjs721_v331_end_start() end
+            starter = i
+        end
+    end
+
+    local t = get("sim/time/total_flight_time_sec")
+    if active then
+        local i = active
+        -- Normal starter cutout precedes idle by many seconds.
+        if (starter and starter ~= i) or mixture[i] <= 0.01 or burning[i] ~= 1
+           or (n1[i] >= 33.5 and n2[i] >= 70.0) or t < started_at or t - started_at >= 35
+           or get(turbine_ref) ~= start_spool then
+            fjs721_v331_end_start()
+        end
+    elseif not starter or n2[starter] >= 42 then
+        armed = nil
+    elseif mixture[starter] <= 0.01 then
+        armed = starter
+    elseif armed == starter and burning[starter] == 1 then
+        armed = nil
+        local base = get(turbine_ref)
+        if n2[starter] >= 8 and base == 2.0 then
+            active, started_at, saved_spool = starter, t, base
+            set(turbine_ref, start_spool)
+        end
+    end
+end
+do_every_frame("fjs721_v331_ground_start()")
+do_on_exit("fjs721_v331_end_start()")
 
 -- Note: The Round 3 experimental "+0.66" takeoff trim macro (FJS721/Trim/test_20)
 -- has been removed in Round 4. Restoring the original B727_Tail_root_LO/HI.afl

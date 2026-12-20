@@ -13,6 +13,7 @@
 | Path | Description |
 | :--- | :--- |
 | `scripts/FJS721_XP12_Trim.lua` | Horizontal stabilizer trim sync under SASL override + XP12 1100-loader engine defaults (`acf_throtmax_FWD` altitude schedule, 4-point JT8D-9 TSFC, idle fuel flow). |
+| [Ground start tests and limits](docs/GROUND_START.md) | Sequential ground starts, reset conditions, measured times and the single-engine discrepancy with manual page 2. |
 | `scripts/FJS721_XP12_AP.lua` | 11 bindable SP-50 autopilot commands under `FJS721/AP/*`. |
 | `scripts/FJS721_XP12_Gauges.lua` | Low-range (`< 1,350 lb/h`) fuel-flow needle compensation (display only; does not modify fuel tanks or engines). |
 | `docs/FJS727-100_XP12_Performance_Manual_EN.pdf` | 15-page A5 portrait pure-data Performance Manual (English, red footer: `FOR FLIGHT SIMULATION ONLY`). |
