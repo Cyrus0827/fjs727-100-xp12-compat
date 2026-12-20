@@ -90,10 +90,10 @@ function fjs721_xp12_engine_compat()
 
     local st_ref = "sim/aircraft/engine/acf_starter_torque_ratio"
     local st = get(st_ref)
-    if st and math.abs(st - 0.090) > 0.001 then
-        set(st_ref, 0.090)
+    if st and math.abs(st - 0.030) > 0.001 then
+        set(st_ref, 0.030)
         if not starter_logged then
-            logMsg(string.format("[FJS721 XP12] Set acf_starter_torque_ratio=%.3f (was %.3f).", 0.090, st))
+            logMsg(string.format("[FJS721 XP12] Set acf_starter_torque_ratio=%.3f (was %.3f).", 0.030, st))
             starter_logged = true
         end
     end
