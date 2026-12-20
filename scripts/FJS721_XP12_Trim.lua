@@ -93,12 +93,12 @@ function fjs721_xp12_engine_compat()
         local locrz = get(locrz_ref)
         -- Detect XP12 1100-loader default (ff_rat_idle_JET == 0.04 or locrz < 0.75 lb/lbf/h)
         if idle_ff and locrz and (math.abs(idle_ff - 0.04) < 0.002 or locrz < 0.75 * LB_LBF_H_TO_KG_N_S) then
-            set(idle_ff_ref, 0.105)
+            set(idle_ff_ref, 0.115)
             set("sim/aircraft/overflow/jet_SFC_takeoff", 0.620 * LB_LBF_H_TO_KG_N_S)
             set("sim/aircraft/overflow/jet_SFC_climb",   0.720 * LB_LBF_H_TO_KG_N_S)
             set(locrz_ref,                               0.940 * LB_LBF_H_TO_KG_N_S)
             set("sim/aircraft/overflow/jet_SFC_hicrz",   1.060 * LB_LBF_H_TO_KG_N_S)
-            logMsg("[FJS721 XP12] Applied JT8D-9 4-point SFC (0.620/0.720/0.940/1.060) and ff_rat_idle_JET=0.105.")
+            logMsg("[FJS721 XP12] Applied JT8D-9 4-point SFC (0.620/0.720/0.940/1.060) and ff_rat_idle_JET=0.115.")
             sfc_applied = true
         end
     end
