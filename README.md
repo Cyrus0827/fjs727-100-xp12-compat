@@ -10,6 +10,8 @@
 
 ## Contents
 
+Optional [cabin shell and matte floor](optional/CabinShell/README.md). The local generator adds 68 window openings, glazing and two end walls while preserving the ACF. Keep your private backup for removal.
+
 | Path | Description |
 | :--- | :--- |
 | `scripts/FJS721_XP12_Trim.lua` | Horizontal stabilizer trim sync under SASL override + XP12 1100-loader engine defaults (`acf_throtmax_FWD` altitude schedule, 4-point JT8D-9 TSFC, idle fuel flow). |

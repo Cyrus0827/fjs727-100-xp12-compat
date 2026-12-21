@@ -10,6 +10,8 @@
 
 ## 目录结构
 
+可选安装 [客舱外壳与哑光地板](optional/CabinShell/README.md)。脚本在本机生成 68 个舷窗开孔、玻璃和前后封墙，保留原 ACF。安装及回退均需要保管好本机备份。
+
 | 路径 | 说明 |
 | :--- | :--- |
 | `scripts/FJS721_XP12_Trim.lua` | SASL 舵面覆盖下的平尾配平同步，以及 XP12 1100 加载器发动机缺省值修正（高度调度 `acf_throtmax_FWD`、四点 JT8D-9 TSFC、怠速油流）。 |
