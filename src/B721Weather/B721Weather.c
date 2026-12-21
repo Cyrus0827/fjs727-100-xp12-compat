@@ -3,6 +3,7 @@
  * Build for Win64. No writes to simulator controls, aircraft or weather.
  */
 #include <windows.h>
+#include <stdlib.h>
 #include <GL/gl.h>
 #include <math.h>
 #include <stdio.h>
@@ -30,7 +31,7 @@
 #define ROWS 176
 #define COLS 256
 typedef struct {
-    XPLMDataRef lat, lon, alt, hdg, pass, power, sys, range, tilt, mode, fail, paused, replay, gain, brt;
+    XPLMDataRef lat, lon, alt, hdg, pass, power, sys, range, tilt, mode, fail, paused, replay, gain, brt, pitch, roll;
 } Inputs;
 static Inputs dr;
 static int registered, running, ready, active, dim, renders;
@@ -68,6 +69,8 @@ static int is_b721(void) {
     for(char *p=path; *p; ++p) if(*p=='\\') *p='/';
     return !_stricmp(file,"727-100.acf") && strstr(path,"/_FJS_727_Series_Pro_100_V3.31/")!=NULL;
 }
+static void sync_start(void);
+static void sync_park(void);
 static int locate(void) {
     radar=XPLMFindPluginBySignature("skiselkov.openwxr");
     if(!is_b721() || radar==XPLM_NO_PLUGIN_ID || !XPLMIsPluginEnabled(radar)) return 0;
@@ -76,6 +79,8 @@ static int locate(void) {
     FIND(lon,"sim/flightmodel/position/longitude");
     FIND(alt,"sim/flightmodel/position/elevation");
     FIND(hdg,"sim/flightmodel/position/true_psi");
+    FIND(pitch,"sim/flightmodel/position/theta");
+    FIND(roll,"sim/flightmodel/position/phi");
     FIND(pass,"sim/graphics/view/panel_render_type");
     FIND(power,"FJS/727/Elec/pow");
     FIND(sys,"FJS/727/wx/WXSysSwitch");
@@ -88,6 +93,7 @@ static int locate(void) {
     FIND(paused,"sim/time/paused");
     FIND(replay,"sim/time/is_in_replay");
 #undef FIND
+    sync_start();
     XPLMDebugString("[B721Weather] Aircraft and OpenWXR controls ready.\n");
     return 1;
 }
@@ -98,27 +104,21 @@ static int range_index(void) {
     int v=(int)floorf(number(dr.range)+0.5f);
     return v>=1 && v<=6?v:0;
 }
+static int shared_mode(void);
 static int transmitting(void) {
     return XPLMIsPluginEnabled(radar) && number(dr.power)>0.5f && number(dr.sys)>0.5f &&
-        number(dr.mode)<0.5f && XPLMGetDatai(dr.fail)!=6 && !XPLMGetDatai(dr.replay);
+        (shared_mode() || number(dr.mode)<0.5f) && XPLMGetDatai(dr.fail)!=6 && !XPLMGetDatai(dr.replay);
 }
 static void reset(void) {
+    sync_park();
     if(active) memset(bins,0,sizeof(bins));
     active=0;
     profile_no=gate_no=painted=pass_no=0;
     elapsed_steps=pass_elapsed=0;
 }
 static double wrap(double a) {return a - 360.0*floor((a+180.0)/360.0);}
-static void sample_gate(void) {
-    Profile *p=&cache[profile_no%4];
-    if(!gate_no){
-        int k=profile_no%(2*SECTORS);
-        if(k>SECTORS) k=2*SECTORS-k;
-        p->phi=lat*RAD; p->lambda=lon;
-        p->bearing=(heading-90.0+180.0*k/SECTORS)*RAD;
-        p->height=alt; p->slope=tan(tilt*RAD);
-    }
-    double d=(gate_no+.5)*nm/GATES, m=d*NM;
+static void read_gate(Profile *p,int gate) {
+    double d=(gate+.5)*nm/GATES, m=d*NM;
     double z=p->height+m*p->slope+m*m/16990000.0;
     float rain=0;
     if(z>=0 && z<=19000){
@@ -133,13 +133,26 @@ static void sample_gate(void) {
         XPLMGetWeatherAtLocation(q/RAD,wrap(l),z,&obs);
         if(isfinite(obs.precip_rate_alt)) rain=fminf(1,fmaxf(0,obs.precip_rate_alt));
     }
-    p->echo[gate_no++]=rain;
+    p->echo[gate]=rain;
+}
+static void sample_gate(void) {
+    Profile *p=&cache[profile_no%4];
+    if(!gate_no){
+        int k=profile_no%(2*SECTORS);
+        if(k>SECTORS) k=2*SECTORS-k;
+        p->phi=lat*RAD; p->lambda=lon;
+        p->bearing=(heading-90.0+180.0*k/SECTORS)*RAD;
+        p->height=alt; p->slope=tan(tilt*RAD);
+    }
+    read_gate(p,gate_no++);
     if(gate_no==GATES){gate_no=0; profile_no++;}
 }
 static float echo(const Profile *p,float gate){
     int i=(int)gate;
     return p->echo[i]+(gate-i)*(p->echo[i+1]-p->echo[i]);
 }
+#include "SharedWX.h"
+static int shared_mode(void) { return shared; }
 static void paint_ray(int step,float gain){
     int a=step/SUB;
     float f=(step%SUB+.5f)/SUB;
@@ -188,6 +201,11 @@ static int draw(XPLMDrawingPhase phase,int before,void *ctx) {
     if(!running || !ready || !active || XPLMGetDatai(dr.pass)!=2 ||
        brightness<=0 || range_index()!=dim || !transmitting()) return 1;
     ++renders;
+    if(shared){
+        if(unit && scanning==2 && map_only==(number(dr.mode)>=.5f))
+            api->paint(unit,(Pair){266-RADIUS,577},(Pair){2*RADIUS,RADIUS});
+        return 1;
+    }
     const float rgb[][3]={{0,0,0},{.03f,.42f,.04f},{.20f,.80f,.08f},
                          {.97f,.82f,.01f},{.91f,.05f,.01f},{.83f,.08f,.56f}};
     /* Draw behind the original scan, markings and terrain. The WX
@@ -212,7 +230,7 @@ static int draw(XPLMDrawingPhase phase,int before,void *ctx) {
 }
 static float tick(float elapsed,float sim,int counter,void *ctx) {
     if(!running) return 0;
-    if(ready && !XPLMIsPluginEnabled(radar)){ready=0;warm=0;reset();}
+    if(ready && !XPLMIsPluginEnabled(radar)){ready=0;warm=0;reset();sync_close();}
     if(!ready && !(ready=locate())) return 2.0f;
     if(!registered && !(registered=XPLMRegisterDrawCallback(draw,xplm_Phase_Gauges,1,NULL))) return 2;
     if(number(dr.power)<=.5f || number(dr.sys)<=.5f) {
@@ -229,13 +247,13 @@ static float tick(float elapsed,float sim,int counter,void *ctx) {
     double t=number(dr.tilt);
     if(!isfinite(lat+lon+heading+alt+t) || fabs(lat)>90 || fabs(t)>16){reset();return 0.5f;}
     double dt=fmin(.2,fmax(0,elapsed));
-    if(!active || r!=dim) {
+    if(!active || r!=dim || (shared && scanning && map_only!=(number(dr.mode)>=.5f))) {
         reset(); active=1; dim=r; nm=scales[r]; tilt=t;
         dt=0;
     }
     /* Slew the antenna. Only newly scanned returns see the new tilt. */
     tilt+=fmax(-5*dt,fmin(5*dt,t-tilt));
-    sweep(dt);
+    if(shared) sync_tick(); else sweep(dt);
     return -1.0f;
 }
 PLUGIN_API int XPluginEnable(void) {
@@ -256,7 +274,7 @@ PLUGIN_API void XPluginDisable(void) {
     XPLMUnregisterFlightLoopCallback(tick,NULL);
     if(registered) XPLMUnregisterDrawCallback(draw,xplm_Phase_Gauges,1,NULL);
     registered=0;
-    ready=0; reset();
+    ready=0; reset(); sync_close();
     XPLMDebugString("[B721Weather] Disabled.\n");
 }
 PLUGIN_API int XPluginStart(char *name,char *signature,char *description) {
@@ -268,6 +286,6 @@ PLUGIN_API int XPluginStart(char *name,char *signature,char *description) {
 PLUGIN_API void XPluginStop(void){ XPluginDisable(); }
 PLUGIN_API void XPluginReceiveMessage(XPLMPluginID sender,int msg,void *param) {
     if(sender==XPLM_PLUGIN_XPLANE && msg==XPLM_MSG_PLANE_LOADED && param==NULL){
-        ready=0;warm=0;reset();
+        ready=0;warm=0;reset();sync_close();
     }
 }
