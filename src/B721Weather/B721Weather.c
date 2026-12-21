@@ -18,25 +18,50 @@
 
 #define RAD (0.017453292519943295)
 #define NM 1852.0
-#define W 44
-#define H 30
-#define N (W*H)
+/* One horizontal traverse takes six seconds in the B721 WX configuration.
+ * Acquire range profiles in antenna order. Interpolate eight display
+ * radials between profiles, keeping older returns until the beam revisits. */
+#define SECTORS 48
+#define GATES 32
+#define SUB 8
+#define RAYS (SECTORS*SUB)
+#define SEC_PER_PASS 6.0
 #define RADIUS (378.0 * .93)
-#define HALF_WIDTH (256.0/RADIUS)
-
+#define ROWS 176
+#define COLS 256
 typedef struct {
     XPLMDataRef lat, lon, alt, hdg, pass, power, sys, range, tilt, mode, fail, paused, replay, gain, brt;
 } Inputs;
 static Inputs dr;
-static int registered;
+static int registered, running, ready, active, dim, renders;
 static XPLMPluginID radar;
-static double scan_ms;
-static float warm;
-static int running, ready, active, next_sample, dim, sweeps, renders;
-static double nm, tilt, lat, lon, alt, heading, anchor_lat, anchor_lon, anchor_hdg, anchor_alt;
-static double dx,dy,ca,sa;
-static float samples[N];
+static float warm, brightness;
+static double nm, tilt, lat, lon, alt, heading;
 static LARGE_INTEGER freq;
+/* Each screen pixel belongs to exactly one azimuth. */
+typedef struct { int next; float gate; } Pixel;
+static Pixel pixels[ROWS*COLS];
+static int first[RAYS];
+static unsigned char bins[ROWS*COLS];
+typedef struct {
+    double phi, lambda, bearing, height, slope;
+    float echo[GATES];
+} Profile;
+static Profile cache[4];
+static int profile_no, gate_no, painted, pass_no;
+static double elapsed_steps, pass_elapsed;
+static void init_pixels(void) {
+    for(int i=0;i<RAYS;i++) first[i]=-1;
+    for(int i=0;i<ROWS*COLS;i++){
+        double x=2*(i%COLS)-255, y=2*(i/COLS)+1;
+        double r=hypot(x,y)/RADIUS;
+        if(r>1) continue;
+        int ray=(int)((atan2(x,y)/RAD+90.0)*RAYS/180.0);
+        if(ray<0 || ray>=RAYS) continue;
+        pixels[i].gate=(float)fmin(GATES-1.001,fmax(0,r*GATES-.5));
+        pixels[i].next=first[ray]; first[ray]=i;
+    }
+}
 static int is_b721(void) {
     char file[256]={0}, path[512]={0};
     XPLMGetNthAircraftModel(0,file,path);
@@ -78,69 +103,84 @@ static int transmitting(void) {
         number(dr.mode)<0.5f && XPLMGetDatai(dr.fail)!=6 && !XPLMGetDatai(dr.replay);
 }
 static void reset(void) {
-    active=0; next_sample=0; sweeps=0; scan_ms=0;
-    memset(samples,0,sizeof(samples));
+    if(active) memset(bins,0,sizeof(bins));
+    active=0;
+    profile_no=gate_no=painted=pass_no=0;
+    elapsed_steps=pass_elapsed=0;
 }
 static double wrap(double a) {return a - 360.0*floor((a+180.0)/360.0);}
-static void transform(void) {
-    double east=wrap(lon-anchor_lon)*60.0*cos(anchor_lat*RAD);
-    double north=(lat-anchor_lat)*60.0;
-    double a=anchor_hdg*RAD;
-    dx=(east*cos(a)-north*sin(a))/nm;
-    dy=(east*sin(a)+north*cos(a))/nm;
-    ca=cos((heading-anchor_hdg)*RAD);
-    sa=sin((heading-anchor_hdg)*RAD);
+static void sample_gate(void) {
+    Profile *p=&cache[profile_no%4];
+    if(!gate_no){
+        int k=profile_no%(2*SECTORS);
+        if(k>SECTORS) k=2*SECTORS-k;
+        p->phi=lat*RAD; p->lambda=lon;
+        p->bearing=(heading-90.0+180.0*k/SECTORS)*RAD;
+        p->height=alt; p->slope=tan(tilt*RAD);
+    }
+    double d=(gate_no+.5)*nm/GATES, m=d*NM;
+    double z=p->height+m*p->slope+m*m/16990000.0;
+    float rain=0;
+    if(z>=0 && z<=19000){
+        double arc=d*RAD/60;
+        double s=sin(p->phi)*cos(arc)+cos(p->phi)*sin(arc)*cos(p->bearing);
+        double q=asin(fmin(1,fmax(-1,s)));
+        double l=p->lambda+atan2(sin(p->bearing)*sin(arc)*cos(p->phi),
+                                 cos(arc)-sin(p->phi)*sin(q))/RAD;
+        XPLMWeatherInfo_t obs={0};
+        obs.structSize=sizeof(obs);
+        /* The return code indicates METAR availability, not rain. */
+        XPLMGetWeatherAtLocation(q/RAD,wrap(l),z,&obs);
+        if(isfinite(obs.precip_rate_alt)) rain=fminf(1,fmaxf(0,obs.precip_rate_alt));
+    }
+    p->echo[gate_no++]=rain;
+    if(gate_no==GATES){gate_no=0; profile_no++;}
 }
-/* Cache in a heading-aligned local grid. Translate/rotate it beneath
- * the airplane between scans. Screen origin is at bottom center. */
-static void sample_cell(int cell) {
-    double x=((cell%W+0.5)/W-0.5)*(2.0*HALF_WIDTH);
-    double y=(cell/W+0.5)/H;
-    double dist=hypot(x,y)*nm;
-    double bearing=anchor_hdg*RAD+atan2(x,y);
-    double p=anchor_lat*RAD, arc=dist*RAD/60;
-    double q=asin(sin(p)*cos(arc)+cos(p)*sin(arc)*cos(bearing));
-    double l=anchor_lon+atan2(sin(bearing)*sin(arc)*cos(p),cos(arc)-sin(p)*sin(q))/RAD;
-    double slant=hypot(x-dx,y-dy)*nm*NM;
-    /* Central ray with an effective Earth radius of 4/3 R. */
-    double z=alt+slant*tan(tilt*RAD)+slant*slant/16990000.0;
-    if(hypot(x,y)>1.04 || z<0 || z>19000) { samples[cell]=0; return; }
-    XPLMWeatherInfo_t obs={0};
-    obs.structSize=sizeof(obs);
-    /* The return code indicates availability of local METAR detail.
-     * Both return codes provide simulated conditions. */
-    XPLMGetWeatherAtLocation(q/RAD,wrap(l),z,&obs);
-    float pcp=obs.precip_rate_alt;
-    samples[cell]=(pcp>0 && isfinite(pcp))?fminf(1,pcp):0;
+static float echo(const Profile *p,float gate){
+    int i=(int)gate;
+    return p->echo[i]+(gate-i)*(p->echo[i+1]-p->echo[i]);
 }
-static float lookup(double x,double y){
-    double a=((x*ca+y*sa+dx)*0.5/HALF_WIDTH+0.5)*W-0.5;
-    double b=(y*ca-x*sa+dy)*H-0.5;
-    if(a<-.5 || b<-.5 || a>W-.5 || b>H-.5) return 0;
-    a=fmin(W-1.001,fmax(0,a)); b=fmin(H-1.001,fmax(0,b));
-    int i=(int)a+W*(int)b;
-    float u=(float)(a-(int)a),v=(float)(b-(int)b);
-    return (1-v)*((1-u)*samples[i]+u*samples[i+1])+v*((1-u)*samples[i+W]+u*samples[i+W+1]);
+static void paint_ray(int step,float gain){
+    int a=step/SUB;
+    float f=(step%SUB+.5f)/SUB;
+    int ray=step%(2*RAYS);
+    if(ray>=RAYS) ray=2*RAYS-1-ray;
+    for(int j=first[ray];j!=-1;j=pixels[j].next){
+        float g=pixels[j].gate;
+        float left=echo(&cache[a%4],g), right=echo(&cache[(a+1)%4],g);
+        float p=(left+(right-left)*f)*gain;
+        bins[j]=p<.025f?0:p<.20f?1:p<.45f?2:p<.75f?3:p<1.15f?4:5;
+    }
 }
-static void reproject(void) {
-    float shifted[N];
-    for(int j=0;j<N;j++)
-        shifted[j]=lookup(((j%W+0.5)/W-0.5)*2*HALF_WIDTH,(j/W+0.5)/H);
-    memcpy(samples,shifted,sizeof(samples));
-}
-/* Quantize local precipitation for display only. No dBZ calibration. */
-static unsigned char bins[176][256];
-static float brightness;
-static void rasterize(void) {
+static void sweep(double dt) {
     float gain=number(dr.gain);
     gain=gain<=0?1:0.5f+fminf(1,gain);
     brightness=fminf(1,number(dr.brt)/0.85f);
-    for(int row=0;row<176;row++){
-        double y=(2*row+1)/RADIUS;
-        for(int col=0;col<256;col++){
-            double x=(2*col-255)/RADIUS;
-            float p=x*x+y*y>1?0:lookup(x,y)*gain;
-            bins[row][col]=p<.025f?0:p<.20f?1:p<.45f?2:p<.75f?3:p<1.15f?4:5;
+    pass_elapsed+=dt;
+    /* Sample up to two steps ahead on the main thread. Never display a
+     * partial profile or expose unswept cells, even after a frame stall. */
+    LARGE_INTEGER a,b;
+    QueryPerformanceCounter(&a);
+    int end=painted/SUB+3;
+    while(profile_no<end){
+        sample_gate();
+        QueryPerformanceCounter(&b);
+        if((b.QuadPart-a.QuadPart)*1000.0>2.5*freq.QuadPart) break;
+    }
+    if(profile_no<2) return;
+    elapsed_steps=fmin(elapsed_steps+dt*RAYS/SEC_PER_PASS,painted+SUB);
+    while(painted<(int)elapsed_steps && painted/SUB+1<profile_no){
+        paint_ray(painted++,gain);
+        if(painted%RAYS==0){
+            if(pass_no<2) {
+                int hits=0;
+                for(int j=0;j<ROWS*COLS;j++) hits+=bins[j]!=0;
+                char buf[200];
+                snprintf(buf,sizeof(buf),"[B721Weather] %.0f NM tilt %.1f %s: %.3f s, %d wet pixels, %d lit passes.\n",
+                        nm,tilt,pass_no?"R to L":"L to R",pass_elapsed,hits,renders);
+                XPLMDebugString(buf);
+            }
+            pass_no++; pass_elapsed=0;
         }
     }
 }
@@ -156,10 +196,10 @@ static int draw(XPLMDrawingPhase phase,int before,void *ctx) {
     glPushAttrib(GL_CURRENT_BIT|GL_ENABLE_BIT);
     glDisable(GL_CULL_FACE);
     glBegin(GL_QUADS);
-    for(int row=0;row<176;row++){
-        for(int col=0;col<256;){
-            int i=col,level=bins[row][col++];
-            while(col<256 && bins[row][col]==level) col++;
+    for(int row=0;row<ROWS;row++){
+        for(int col=0;col<COLS;){
+            int i=col,level=bins[row*COLS+col++];
+            while(col<COLS && bins[row*COLS+col]==level) col++;
             if(!level) continue;
             const float *c=rgb[level];
             glColor4f(c[0]*brightness,c[1]*brightness,c[2]*brightness,1);
@@ -178,7 +218,7 @@ static float tick(float elapsed,float sim,int counter,void *ctx) {
     if(number(dr.power)<=.5f || number(dr.sys)<=.5f) {
         warm=0;reset();return .25f;
     }
-    if(XPLMGetDatai(dr.paused)) return .25f;
+    if(XPLMGetDatai(dr.paused)) return -1.0f;
     warm+=fminf(elapsed,.5f);
     if(warm<10) return .2f;
     int r=range_index();
@@ -188,42 +228,22 @@ static float tick(float elapsed,float sim,int counter,void *ctx) {
     heading=XPLMGetDataf(dr.hdg); alt=XPLMGetDatad(dr.alt);
     double t=number(dr.tilt);
     if(!isfinite(lat+lon+heading+alt+t) || fabs(lat)>90 || fabs(t)>16){reset();return 0.5f;}
-    if(active) transform();
-    int clear=!active || r!=dim || fabs(t-tilt)>.35 || fabs(alt-anchor_alt)>550 ||
-              hypot(dx,dy)>.45 || ca<.5;
-    if(clear || hypot(dx,dy)>.09 || ca<.985) {
-        if(clear) reset(); else reproject();
-        active=1; dim=r; nm=scales[r]; tilt=t;
-        anchor_lat=lat; anchor_lon=lon; anchor_hdg=heading; anchor_alt=alt;
-        transform();
+    double dt=fmin(.2,fmax(0,elapsed));
+    if(!active || r!=dim) {
+        reset(); active=1; dim=r; nm=scales[r]; tilt=t;
+        dt=0;
     }
-    LARGE_INTEGER a,b; QueryPerformanceCounter(&a);
-    for(int i=0;i<18;i++){
-        /* Co-prime stride distributes the first samples over the sector. */
-        sample_cell((next_sample*173)%N);
-        if(++next_sample==N){
-            next_sample=0; sweeps++;
-            if(sweeps==1) {
-                int hits=0; float peak=0;
-                for(int j=0;j<N;j++){if(samples[j]>0.01f) hits++;peak=fmaxf(peak,samples[j]);}
-                char buf[192];
-                snprintf(buf,sizeof(buf),"[B721Weather] Range %.0f NM tilt %.1f: %d/%d wet samples, peak %.3f, lit passes %d, prior sampling batches %.1f ms.\n",nm,tilt,hits,N,peak,renders,scan_ms);
-                XPLMDebugString(buf);
-            }
-        }
-        QueryPerformanceCounter(&b);
-        if((b.QuadPart-a.QuadPart)*1000.0>2.0*freq.QuadPart) break;
-    }
-    if(!sweeps) scan_ms+=(b.QuadPart-a.QuadPart)*1000.0/freq.QuadPart;
-    rasterize();
-    return .065f;
+    /* Slew the antenna. Only newly scanned returns see the new tilt. */
+    tilt+=fmax(-5*dt,fmin(5*dt,t-tilt));
+    sweep(dt);
+    return -1.0f;
 }
 PLUGIN_API int XPluginEnable(void) {
     if(running) return 1;
     int ver=0,sdk=0;XPLMHostApplicationID host;
     XPLMGetVersions(&ver,&sdk,&host);
     if(ver<12440 || !QueryPerformanceFrequency(&freq)) return 0;
-    ready=renders=0;reset();
+    ready=renders=0;reset();init_pixels();
     warm=0;
     XPLMRegisterFlightLoopCallback(tick,0.25f,NULL);
     running=1;
